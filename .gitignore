@@ -1,0 +1,16 @@
+.sf/
+.sfdx/
+.localdevserver/
+node_modules/
+.DS_Store
+.env
+.env.*
+*.key
+*.pem
+*.crt
+*authurl*
+*auth-url*
+sfdx-auth*.txt
+coverage/
+.vscode/
+.sanitize-terms.txt
