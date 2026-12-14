@@ -135,6 +135,7 @@ Each entry records an edge case or decision found while building the prototype: 
 ## F-27 CI failure after merge
 **What happened / Source conflict:** The merge publishes the docs first; the notification runs afterwards. This happened for real: after a merge, the notify job crashed in the `sf` step (Salesforce CLI incompatible with the runner's Node 20; see Build notes). The docs went live without any notification, and the only signal was a red run in the Actions tab.
 **Decision for the prototype:** The job fails and the step summary says docs are live but subscribers were not notified. Replay path: run the **Notify doc changes** workflow manually (`workflow_dispatch`) with `sha` = the merge commit and `dry_run` unchecked; the sha must be an ancestor of `origin/main`. The key `repo:sha` makes replays safe (a duplicate returns 200). Re-run all jobs also works when the cause was transient. A 4xx caused by the payload cannot be fixed by replaying; it needs a new commit. Toolchain is now pinned (Node 22, `SF_CLI_VERSION` in the workflow) to avoid silent drift.
+**Replay UX:** the first replay ran with the default dry_run=true, finished green, and nothing was sent, so it looked like a success. A replay must state clearly whether a notification was sent (dry-run notice and "Not sent (dry run)" in the summary).
 **Product requirement to write or clarify:** Alert the docs owner (email, chat) when a notification fails, since docs are already live; who owns replays; whether a payload-rejected merge needs a manual notification path; and a policy for pinning and periodically updating the toolchain (CLI and runtime) with a check that catches breakage before a real merge.
 
 ## F-28 Slug source and missing slug
@@ -144,10 +145,10 @@ Each entry records an edge case or decision found while building the prototype: 
 
 ## Build notes
 - Node 20 crashes current `sf` CLI (`webidl.util.markAsUncloneable is not a function` in the bundled undici); `@salesforce/cli@2` also resolved to an old 2.146.3. Workflows now use Node 22 and pin `@salesforce/cli@2.161.16` via `SF_CLI_VERSION`; autoupdate warnings, release notes and telemetry are disabled by env vars.
-- `sf org login sfdx-url --sfdx-url-stdin` reads the URL from stdin (flag shows as taking a value in `--help`, but bare use works as in its example). `--sfdx-url-file` is the alternative.
+- Stdin-based login failed in CI: `--sfdx-url-stdin` is declared as a value flag (`-u=<value>`) and swallowed `--alias`, so `ci` became a stray argument ("Unexpected argument: ci"). Switched to a temp file (`umask 077`, `--sfdx-url-file`) deleted right after login.
 - `sf api request rest --include` prints the HTTP status line and headers before the body; the workflow parses the status and prints only the body.
 - The cleanup step deletes local CLI auth files instead of running `sf org logout`, which may revoke the refresh token shared with the secret.
-- Secrets are masked automatically in logs; `::add-mask::` cannot protect the auth URL before it is read, so it is passed only through an env var and stdin.
+- Secrets are masked automatically in logs; `::add-mask::` cannot protect the auth URL before it is read, so it is passed only through an env var and written to a 077 temp file removed right after login.
 - Git diff uses `-z` so paths with spaces parse correctly; the first push (before = 40 zeros) is diffed against the empty tree.
 - The sandbox cannot create a `.git`, so notify tests inject file contents instead of calling git; the git calls in `build-payload.mjs` are only covered by the dry-run workflow.
 - `sf api request rest --body` needs the `@` prefix to read a file; without it the file name is sent as the body and the endpoint answers 400 malformed JSON.
