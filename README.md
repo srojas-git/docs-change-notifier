@@ -19,9 +19,13 @@ flowchart LR
 | 0 | Scaffolding, CLAUDE.md, findings log | Done |
 | 1 | Sample content + Salesforce objects | Deployed |
 | 2 | Apex REST ingest | Deployed, tests passing |
-| 3 | GitHub Action | Pending |
+| 3 | GitHub Action | Built, pending GitHub setup (see [docs/github-setup.md](docs/github-setup.md)) |
 | 4 | Subscriptions + digest job | Pending |
 | 5 | (Optional) AI-suggested summary | Pending |
 | 6 | Write-up | Pending |
+
+## How it works
+
+- **GitHub Action** (`.github/workflows/notify.yml`): on a push to `main` that touches `content/**`, it reads the squash commit message. If it starts with `DOCS-NOTIFY:`, `scripts/notify/build-payload.mjs` builds the payload (changed pages, sections, URLs) and the job posts it to the org. No marker, no notification. A `pr-check` workflow validates the PR title before merge. Setup steps: [docs/github-setup.md](docs/github-setup.md).
 
 Edge cases and open product questions are tracked in [docs/FINDINGS.md](docs/FINDINGS.md).

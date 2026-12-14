@@ -107,7 +107,48 @@ Each entry records an edge case or decision found while building the prototype: 
 **Decision for the prototype:** SHA lowercased for the key; text fields trimmed; host compared case-insensitively and must equal `docs.example.com` exactly (any port, userinfo, backslash or whitespace is rejected); query and fragment allowed; URL max 255. Section list comes from the picklist describe, so a new section only needs the picklist value.
 **Product requirement to write or clarify:** The canonical URL rules (ports, trailing slashes, query strings, localized hosts).
 
+## F-22 Renamed or moved pages
+**What happened / Source conflict:** `git diff -M` reports a moved page as a rename (R). The endpoint only knows added, updated, removed.
+**Decision for the prototype:** A rename is sent as one `removed` (old path, old title and URL read from the previous revision) plus one `added` (new path). A subscriber sees that the old link is gone and a new one exists, even across sections. A rename with edits is still removed + added.
+**Product requirement to write or clarify:** Whether a move should be a distinct "moved" change with redirects, and how it appears in the digest.
+
+## F-23 Marker with no content changes
+**What happened / Source conflict:** A squash commit can carry `DOCS-NOTIFY:` while changing only non-content files (the workflow only triggers on `content/**`, but a commit may touch only images or `.gitkeep`).
+**Decision for the prototype:** The Action prints a warning, sends nothing and succeeds.
+**Product requirement to write or clarify:** Whether this should be an error visible to the writer, and whether images or assets can be notifiable.
+
+## F-24 Multiple commits in one push (non-squash merges)
+**What happened / Source conflict:** A push with several commits (merge commit or rebase merge) diffs `before..after` as one change set, but there is only one commit message to read.
+**Decision for the prototype:** The summary is read from the message of the last commit (`after`) only; the change set covers the whole push. Expected flow is one squash commit per merge, enforced by repository settings and documented in docs/github-setup.md. Earlier commits carrying a marker are ignored.
+**Product requirement to write or clarify:** What happens if squash-only is not enforced, and whether the marker should be searched across all commits of a push.
+
+## F-25 PR title marker versus edited squash message
+**What happened / Source conflict:** The PR check validates the PR title and body, but at merge time GitHub lets the writer edit the squash message. Also the default squash message appends ` (#123)` to the title, so it becomes part of the summary.
+**Decision for the prototype:** The PR check is advisory (it validates what the message will be by default). The Action validates the real commit message again and fails on a blank or too long summary. The ` (#123)` suffix stays in the summary (known wart).
+**Product requirement to write or clarify:** Whether the summary should be stripped of the PR number and whether the final message should be re-validated before merge (merge queue or required check on the commit).
+
+## F-26 Public repository and fork PRs
+**What happened / Source conflict:** In a public repo anyone can open a fork PR.
+**Decision for the prototype:** Fork PRs never receive secrets or environment access, and `pr-check` uses no secrets and read-only permissions. PR title and body are untrusted: they only reach scripts through environment variables, never through `${{ }}` interpolation in `run:`. Only merges to `main` reach the protected environment.
+**Product requirement to write or clarify:** Who may open PRs (internal only vs external contributors) and whether external edits to notifiable content need an extra review.
+
+## F-27 CI failure after merge
+**What happened / Source conflict:** The merge publishes the docs first; the notification runs afterwards. If the Action fails (org down, 4xx, expired auth), the docs are live but nobody is notified, and the writer only sees a red run in the Actions tab.
+**Decision for the prototype:** The job fails and the step summary says docs are live but subscribers were not notified. Retry path: fix the cause and use **Re-run all jobs** on the failed run; the key `repo:sha` makes retries safe (a duplicate returns 200). A 4xx caused by the payload cannot be fixed by re-running; it needs a new commit.
+**Product requirement to write or clarify:** How the writer is told (email, chat), who owns retries, and whether a payload-rejected merge needs a manual notification path.
+
+## F-28 Slug source and missing slug
+**What happened / Source conflict:** The URL is `baseUrl/section/slug`, but a page may lack a `slug` in its front matter. A missing `title` cannot be guessed.
+**Decision for the prototype:** Missing title fails the Action (exit 1, nothing sent). Missing slug falls back to the file name without `.md`. Slugs may only contain letters, digits, dot, underscore, tilde and hyphen.
+**Product requirement to write or clarify:** Required front matter fields and who validates them before merge.
+
 ## Build notes
+- `sf org login sfdx-url --sfdx-url-stdin` reads the URL from stdin (flag shows as taking a value in `--help`, but bare use works as in its example). `--sfdx-url-file` is the alternative.
+- `sf api request rest --include` prints the HTTP status line and headers before the body; the workflow parses the status and prints only the body.
+- The cleanup step deletes local CLI auth files instead of running `sf org logout`, which may revoke the refresh token shared with the secret.
+- Secrets are masked automatically in logs; `::add-mask::` cannot protect the auth URL before it is read, so it is passed only through an env var and stdin.
+- Git diff uses `-z` so paths with spaces parse correctly; the first push (before = 40 zeros) is diffed against the empty tree.
+- The sandbox cannot create a `.git`, so notify tests inject file contents instead of calling git; the git calls in `build-payload.mjs` are only covered by the dry-run workflow.
 - `sf api request rest --body` needs the `@` prefix to read a file; without it the file name is sent as the body and the endpoint answers 400 malformed JSON.
 - `end` is a reserved word in Apex and cannot be a variable name.
 - Test users need a profile name that exists in the org; the minimal profile is named "Minimum Access - Salesforce" and a restricted time zone value such as `America/Los_Angeles` (UTC is rejected in this org).

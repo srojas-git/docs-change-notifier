@@ -1,0 +1,131 @@
+name: Notify doc changes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'content/**'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and print the payload for HEAD~1..HEAD without calling the org'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Serialize runs so notifications are posted in merge order. Never cancel one in flight.
+concurrency:
+  group: docs-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Protected environment: holds SFDX_AUTH_URL; restrict to main and optionally require approval.
+    environment: docs-notify
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Unit tests
+        run: node --test scripts/notify/test/
+
+      - name: Build payload
+        id: build
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          AFTER_SHA="$(git rev-parse HEAD)"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            BEFORE_SHA="$PUSH_BEFORE"
+          else
+            BEFORE_SHA="$(git rev-parse HEAD~1)"
+          fi
+          export AFTER_SHA BEFORE_SHA
+          node scripts/notify/build-payload.mjs --out "$RUNNER_TEMP/payload.json"
+          if [ "$DRY_RUN" = "true" ] && [ -f "$RUNNER_TEMP/payload.json" ]; then
+            echo "--- payload (dry run) ---"
+            cat "$RUNNER_TEMP/payload.json"
+          fi
+
+      - name: Summary (nothing to send)
+        if: steps.build.outputs.has_payload != 'true'
+        run: |
+          {
+            echo "### Docs notification"
+            echo "No payload was built (no DOCS-NOTIFY marker, or no content changes). Nothing sent."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summary (dry run)
+        if: steps.build.outputs.has_payload == 'true' && env.DRY_RUN == 'true'
+        run: |
+          {
+            echo "### Docs notification (dry run)"
+            echo "Payload built with ${{ steps.build.outputs.change_count }} change(s). Org not called."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Salesforce CLI
+        if: steps.build.outputs.has_payload == 'true' && env.DRY_RUN != 'true'
+        run: |
+          npm install -g @salesforce/cli@2
+          sf --version
+
+      # SFDX_AUTH_URL is a secret, so GitHub masks it in logs automatically. It is passed only through
+      # an env var and stdin (never echoed, never written to disk by us). We cannot add-mask it ourselves
+      # before reading it, so rely on the automatic secret masking.
+      - name: Authenticate to the org
+        if: steps.build.outputs.has_payload == 'true' && env.DRY_RUN != 'true'
+        env:
+          SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SFDX_AUTH_URL" ]; then echo "::error::Secret SFDX_AUTH_URL is not set in the docs-notify environment."; exit 1; fi
+          printf '%s' "$SFDX_AUTH_URL" | sf org login sfdx-url --sfdx-url-stdin --alias ci >/dev/null
+
+      - name: Send to org
+        if: steps.build.outputs.has_payload == 'true' && env.DRY_RUN != 'true'
+        run: |
+          set -uo pipefail
+          # -i adds status line + headers to the output; we parse the status and print only the body.
+          sf api request rest /services/apexrest/docchanges/ --method POST \
+            --body "@$RUNNER_TEMP/payload.json" --include --target-org ci > "$RUNNER_TEMP/resp.txt" 2> "$RUNNER_TEMP/err.txt"
+          SF_EXIT=$?
+          tr -d '\r' < "$RUNNER_TEMP/resp.txt" > "$RUNNER_TEMP/resp.clean"
+          STATUS="$(head -n1 "$RUNNER_TEMP/resp.clean" | awk '/^HTTP/ {print $2}')"
+          BODY="$(awk 'found {print} /^$/ && !found {found=1}' "$RUNNER_TEMP/resp.clean")"
+          echo "HTTP status: ${STATUS:-unknown} (sf exit $SF_EXIT)"
+          {
+            echo "### Docs notification"
+            echo "- Changes: ${{ steps.build.outputs.change_count }}"
+            echo "- HTTP status: ${STATUS:-unknown}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$STATUS" in
+            201) echo "Created."; echo "- Result: created" >> "$GITHUB_STEP_SUMMARY"; echo "$BODY" ;;
+            200) echo "Duplicate (already ingested)."; echo "- Result: duplicate, nothing changed" >> "$GITHUB_STEP_SUMMARY"; echo "$BODY" ;;
+            *)
+              echo "::error::Org rejected the notification (status ${STATUS:-unknown}). Response body:"
+              echo "$BODY"
+              # Error text from the CLI itself (no headers); it does not contain the auth URL.
+              [ -z "$BODY" ] && head -c 2000 "$RUNNER_TEMP/err.txt"
+              echo "- Result: FAILED. Docs are live but subscribers were not notified. Re-run this workflow after fixing." >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+          esac
+
+      - name: Remove local CLI auth
+        if: always()
+        run: |
+          # Local auth files only; do not run "sf org logout" (it could revoke the shared refresh token).
+          rm -rf "$HOME/.sfdx" "$HOME/.sf" "$RUNNER_TEMP/payload.json" "$RUNNER_TEMP/resp.txt" "$RUNNER_TEMP/resp.clean" "$RUNNER_TEMP/err.txt"

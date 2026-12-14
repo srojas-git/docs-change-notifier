@@ -1,0 +1,39 @@
+name: PR check
+
+on:
+  pull_request:
+    paths:
+      - 'content/**'
+
+permissions:
+  contents: read
+
+jobs:
+  pr-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # PR title and body are untrusted input: they only reach the script through env vars.
+      - name: Validate DOCS-NOTIFY summary and sections
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/notify/pr-check.mjs
+
+      - name: Reminder
+        if: always()
+        run: |
+          {
+            echo "### Docs PR check"
+            echo "Merge with **Squash and merge**. The notification reads the squash commit message, which must start with \`DOCS-NOTIFY:\` to notify subscribers. Check the final commit message in the merge dialog if you edit it."
+          } >> "$GITHUB_STEP_SUMMARY"
