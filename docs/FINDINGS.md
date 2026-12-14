@@ -133,9 +133,9 @@ Each entry records an edge case or decision found while building the prototype: 
 **Product requirement to write or clarify:** Who may open PRs (internal only vs external contributors) and whether external edits to notifiable content need an extra review.
 
 ## F-27 CI failure after merge
-**What happened / Source conflict:** The merge publishes the docs first; the notification runs afterwards. If the Action fails (org down, 4xx, expired auth), the docs are live but nobody is notified, and the writer only sees a red run in the Actions tab.
-**Decision for the prototype:** The job fails and the step summary says docs are live but subscribers were not notified. Retry path: fix the cause and use **Re-run all jobs** on the failed run; the key `repo:sha` makes retries safe (a duplicate returns 200). A 4xx caused by the payload cannot be fixed by re-running; it needs a new commit.
-**Product requirement to write or clarify:** How the writer is told (email, chat), who owns retries, and whether a payload-rejected merge needs a manual notification path.
+**What happened / Source conflict:** The merge publishes the docs first; the notification runs afterwards. This happened for real: after a merge, the notify job crashed in the `sf` step (Salesforce CLI incompatible with the runner's Node 20; see Build notes). The docs went live without any notification, and the only signal was a red run in the Actions tab.
+**Decision for the prototype:** The job fails and the step summary says docs are live but subscribers were not notified. Replay path: run the **Notify doc changes** workflow manually (`workflow_dispatch`) with `sha` = the merge commit and `dry_run` unchecked; the sha must be an ancestor of `origin/main`. The key `repo:sha` makes replays safe (a duplicate returns 200). Re-run all jobs also works when the cause was transient. A 4xx caused by the payload cannot be fixed by replaying; it needs a new commit. Toolchain is now pinned (Node 22, `SF_CLI_VERSION` in the workflow) to avoid silent drift.
+**Product requirement to write or clarify:** Alert the docs owner (email, chat) when a notification fails, since docs are already live; who owns replays; whether a payload-rejected merge needs a manual notification path; and a policy for pinning and periodically updating the toolchain (CLI and runtime) with a check that catches breakage before a real merge.
 
 ## F-28 Slug source and missing slug
 **What happened / Source conflict:** The URL is `baseUrl/section/slug`, but a page may lack a `slug` in its front matter. A missing `title` cannot be guessed.
@@ -143,6 +143,7 @@ Each entry records an edge case or decision found while building the prototype: 
 **Product requirement to write or clarify:** Required front matter fields and who validates them before merge.
 
 ## Build notes
+- Node 20 crashes current `sf` CLI (`webidl.util.markAsUncloneable is not a function` in the bundled undici); `@salesforce/cli@2` also resolved to an old 2.146.3. Workflows now use Node 22 and pin `@salesforce/cli@2.161.16` via `SF_CLI_VERSION`; autoupdate warnings, release notes and telemetry are disabled by env vars.
 - `sf org login sfdx-url --sfdx-url-stdin` reads the URL from stdin (flag shows as taking a value in `--help`, but bare use works as in its example). `--sfdx-url-file` is the alternative.
 - `sf api request rest --include` prints the HTTP status line and headers before the body; the workflow parses the status and prints only the body.
 - The cleanup step deletes local CLI auth files instead of running `sf org logout`, which may revoke the refresh token shared with the secret.

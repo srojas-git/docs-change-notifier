@@ -64,3 +64,12 @@ Warnings:
 6. Second test: a PR whose title has no marker (for example `Fix typo`). Merge it. The workflow runs and prints "No DOCS-NOTIFY marker; nothing to notify." No batch is created.
 7. Duplicate test: open the first successful run and click **Re-run all jobs**. The job should end with HTTP status 200 (duplicate) and no new batch.
 8. Dry run: Actions > "Notify doc changes" > **Run workflow**, keep `dry_run` checked. It prints the payload for the last commit and never calls the org.
+
+## 7. Replaying a failed notification
+Use this when the notify job failed after a merge (docs are live, subscribers were not notified).
+1. Fix the cause (for example the toolchain or the secret).
+2. Go to **Actions > Notify doc changes > Run workflow**, branch `main`.
+3. Set `sha` to the merge commit SHA (7-40 hex chars; empty means HEAD), and **uncheck** `dry_run`.
+4. Click **Run workflow**, then approve the `docs-notify` environment deployment.
+
+Tip: run once with `dry_run` checked to preview the payload. The sha must be an ancestor of `main`. Replays are safe: the key `repo:sha` makes an already ingested commit return 200 (duplicate).

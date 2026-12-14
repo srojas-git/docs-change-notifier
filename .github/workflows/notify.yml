@@ -7,8 +7,13 @@ on:
       - 'content/**'
   workflow_dispatch:
     inputs:
+      sha:
+        description: 'Commit on main to (re)notify (7-40 hex chars). Empty = HEAD'
+        type: string
+        required: false
+        default: ''
       dry_run:
-        description: 'Build and print the payload for HEAD~1..HEAD without calling the org'
+        description: 'Build and print the payload without calling the org'
         type: boolean
         default: true
 
@@ -19,6 +24,13 @@ permissions:
 concurrency:
   group: docs-notify
   cancel-in-progress: false
+
+env:
+  # Bump here to update the Salesforce CLI. Verified locally; needs Node 22.
+  SF_CLI_VERSION: '2.161.16'
+  SF_DISABLE_AUTOUPDATE: 'true'
+  SF_HIDE_RELEASE_NOTES: 'true'
+  SF_DISABLE_TELEMETRY: 'true'
 
 jobs:
   notify:
@@ -35,7 +47,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
 
       - name: Unit tests
         run: node --test scripts/notify/test/
@@ -46,14 +58,33 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}
           BRANCH: ${{ github.ref_name }}
+          INPUT_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || '' }}
         run: |
           set -euo pipefail
-          AFTER_SHA="$(git rev-parse HEAD)"
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            AFTER_SHA="$(git rev-parse HEAD)"
             BEFORE_SHA="$PUSH_BEFORE"
+          elif [ -n "$INPUT_SHA" ]; then
+            # Replay of a specific commit: diff sha^..sha, message/date come from that commit.
+            if ! printf '%s' "$INPUT_SHA" | grep -Eq '^[0-9a-fA-F]{7,40}$'; then
+              echo "::error::Input sha must be 7-40 hex characters."; exit 1
+            fi
+            AFTER_SHA="$(git rev-parse --verify --quiet "${INPUT_SHA}^{commit}")" || { echo "::error::Commit not found."; exit 1; }
+            if ! git merge-base --is-ancestor "$AFTER_SHA" origin/main; then
+              echo "::error::Commit is not an ancestor of origin/main. Refusing to notify."; exit 1
+            fi
+            if git rev-parse --verify --quiet "${AFTER_SHA}^" >/dev/null; then
+              BEFORE_SHA="$(git rev-parse "${AFTER_SHA}^")"
+            else
+              BEFORE_SHA="0000000000000000000000000000000000000000"
+            fi
+            BRANCH=main
+            echo "Replaying commit $AFTER_SHA"
           else
+            AFTER_SHA="$(git rev-parse HEAD)"
             BEFORE_SHA="$(git rev-parse HEAD~1)"
           fi
+          export BRANCH
           export AFTER_SHA BEFORE_SHA
           node scripts/notify/build-payload.mjs --out "$RUNNER_TEMP/payload.json"
           if [ "$DRY_RUN" = "true" ] && [ -f "$RUNNER_TEMP/payload.json" ]; then
@@ -80,7 +111,7 @@ jobs:
       - name: Install Salesforce CLI
         if: steps.build.outputs.has_payload == 'true' && env.DRY_RUN != 'true'
         run: |
-          npm install -g @salesforce/cli@2
+          npm install -g "@salesforce/cli@${SF_CLI_VERSION}"
           sf --version
 
       # SFDX_AUTH_URL is a secret, so GitHub masks it in logs automatically. It is passed only through
