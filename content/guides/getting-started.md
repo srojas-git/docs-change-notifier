@@ -36,3 +36,7 @@ A `200` response with `{"ok": true}` confirms your key works.
 ## Going live
 
 Switch to live keys only after you have tested decline and refund flows in the sandbox.
+
+## Sandbox keys
+
+Sandbox API keys start with `sk_test_` and never move real money.
