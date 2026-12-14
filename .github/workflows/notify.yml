@@ -50,7 +50,7 @@ jobs:
           node-version: '22'
 
       - name: Unit tests
-        run: node --test scripts/notify/test/
+        run: node --test "scripts/notify/test/*.test.mjs"
 
       - name: Build payload
         id: build

@@ -156,3 +156,4 @@ Each entry records an edge case or decision found while building the prototype: 
 - Test seams (`simulateRace`, `simulateDmlFailure`) in the service are `@TestVisible` statics so the race (DUPLICATE_VALUE) and 500 rollback branches can be covered.
 - Coverage: DocChangeIngestService and DocChangesResource both 100%; 23 tests pass.
 - Sandbox note: the Python-based edit helper failed in the sandbox, so permission set XML was edited with perl.
+- Node 22 `--test` needs a file glob, not a directory (`node --test scripts/notify/test/` fails on CI with "Cannot find module"); local Node was newer so it passed locally. Pin local Node to the CI version via `.nvmrc` (`22`) at repo root.
