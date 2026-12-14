@@ -49,6 +49,6 @@ End to end, a writer squash-merges a docs change with a `DOCS-NOTIFY:` summary. 
 - F-29: scheduled jobs run in the scheduling user's time zone, not UTC. Requirement: define the time zone digests are sent in and how it behaves across daylight saving.
 - F-06: anyone who can merge to docs can trigger emails to every subscriber. Requirement: an approval step and reviewer ownership for notifiable merges.
 
-Case study: [Documentation change notifications](https://srojas-git.github.io/portfolio-product/project-docs-notifications.html)
+Case study: [Documentation change notifications](https://portfolio-product-kappa.vercel.app/project-docs-notifications.html)
 
 Edge cases and open product questions are tracked in [docs/FINDINGS.md](docs/FINDINGS.md).
