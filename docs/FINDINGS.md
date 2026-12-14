@@ -143,6 +143,51 @@ Each entry records an edge case or decision found while building the prototype: 
 **Decision for the prototype:** Missing title fails the Action (exit 1, nothing sent). Missing slug falls back to the file name without `.md`. Slugs may only contain letters, digits, dot, underscore, tilde and hyphen.
 **Product requirement to write or clarify:** Required front matter fields and who validates them before merge.
 
+## F-29 Schedule time zone
+**What happened / Source conflict:** Apex CRON expressions run in the time zone of the user who schedules the job, not UTC. In the dev org the scheduling user is UTC-6, so 13:00 UTC became `0 0 7 ...`. A daylight saving change would move the UTC fire time by an hour.
+**Decision for the prototype:** Slots are defined in UTC (13:00). `DigestJob.scheduleAll()` converts them to the scheduling user's local time; re-run it after a DST change.
+**Product requirement to write or clarify:** The time zone digests are sent in (UTC, company, or the subscriber's own), and whether it must stay constant across DST.
+
+## F-30 Window boundaries
+**What happened / Source conflict:** A change received exactly at a send boundary could be counted twice or never.
+**Decision for the prototype:** Window is exclusive at the start and inclusive at the end: `Last_Sent_At__c < Received_At__c <= windowEnd`. `windowEnd` is the job start truncated to the minute and is stored as `Last_Sent_At__c`, so consecutive windows never overlap or leave gaps. Changes received after `windowEnd` wait for the next digest.
+**Product requirement to write or clarify:** The cut-off rule for changes received while the digest is being built, and whether the cut-off is shown to subscribers.
+
+## F-31 Digest card cap (resolves F-08)
+**What happened / Source conflict:** A monthly digest or a long catch-up can contain many changes, and mail clients clip large emails.
+**Decision for the prototype:** Max 25 cards, sorted by section then title, followed by "and N more changes - view all on the docs site". The log still records every change id and the full count (id list capped at 1500 to fit the field).
+**Product requirement to write or clarify:** The real cap, grouping by section above the cap, and what the "view all" link points to (a changelog page).
+
+## F-32 Subscriber without an email
+**What happened / Source conflict:** A contact can be subscribed while the contact record has no email.
+**Decision for the prototype:** A Failed log is written ("Missing contact email"); `Last_Sent_At__c` and `Next_Send_At__c` stay, so the next run retries with a wider window and creates another Failed log until the email is fixed. The idempotency key still prevents duplicates for the same window.
+**Product requirement to write or clarify:** Who is alerted about failed digests, whether retries should stop after N failures, and whether the subscription should be auto-deactivated.
+
+## F-33 Concurrent and stale runs
+**What happened / Source conflict:** Two runs of the same cadence (manual start while the scheduled job runs, or a job that never finished) could build the same digests.
+**Decision for the prototype:** A new run is marked Failed ("Concurrent run") if another Running run of that cadence started less than 2 hours ago; older Running runs are marked Failed ("Stale"). The unique idempotency key is the second safety net. `Digest_Run__c.Failure_Reason__c` was added for this.
+**Product requirement to write or clarify:** Expected run duration, the stale timeout, and who is alerted when a run is aborted or stale.
+
+## F-34 Catch-up length and cadence change
+**What happened / Source conflict:** Changing sections or cadence does not reset `Last_Sent_At__c`, so a subscriber who adds a section gets older changes from that section in the next digest, back to the last send (up to a full month for Monthly). Changing cadence only recomputes the next slot.
+**Decision for the prototype:** Keep the catch-up as specified; the card cap limits the size.
+**Product requirement to write or clarify:** The maximum look-back for a catch-up, and whether the preference center should warn ("you will also receive changes since <date>").
+
+## F-35 Changes that arrived while inactive
+**What happened / Source conflict:** Changes received while a subscription is inactive are never delivered; reactivation sets `Last_Sent_At__c` to now.
+**Decision for the prototype:** Only changes after activation are sent. Deactivating keeps sections, cadence and follow-all.
+**Product requirement to write or clarify:** Whether a returning subscriber should see a "what you missed" summary, and the retention of changes.
+
+## F-36 Removed pages in a digest
+**What happened / Source conflict:** A `removed` change has a URL that no longer resolves, so a "View page" link would lead to a 404.
+**Decision for the prototype:** The card shows the section, change type and "This page was removed." with no link. Summary and title still come from the change.
+**Product requirement to write or clarify:** Whether removed pages should link to a redirect or replacement, and whether removals belong in the same digest as updates.
+
+## F-37 Empty windows and schedule advance
+**What happened / Source conflict:** A subscriber with no matching changes must not get an empty digest, but must not be re-evaluated forever either.
+**Decision for the prototype:** No log is created; the run counts it in `Skipped_Empty_Count__c` and only `Next_Send_At__c` moves to the next slot. A Sent log moves both `Last_Sent_At__c` (to `windowEnd`) and `Next_Send_At__c`.
+**Product requirement to write or clarify:** Whether skipped subscribers should be visible in reporting, and what the digest shows when nothing changed (nothing, by current rule).
+
 ## Build notes
 - Node 20 crashes current `sf` CLI (`webidl.util.markAsUncloneable is not a function` in the bundled undici); `@salesforce/cli@2` also resolved to an old 2.146.3. Workflows now use Node 22 and pin `@salesforce/cli@2.161.16` via `SF_CLI_VERSION`; autoupdate warnings, release notes and telemetry are disabled by env vars.
 - Stdin-based login failed in CI: `--sfdx-url-stdin` is declared as a value flag (`-u=<value>`) and swallowed `--alias`, so `ci` became a stray argument ("Unexpected argument: ci"). Switched to a temp file (`umask 077`, `--sfdx-url-file`) deleted right after login.
@@ -158,3 +203,10 @@ Each entry records an edge case or decision found while building the prototype: 
 - Coverage: DocChangeIngestService and DocChangesResource both 100%; 23 tests pass.
 - Sandbox note: the Python-based edit helper failed in the sandbox, so permission set XML was edited with perl.
 - Node 22 `--test` needs a file glob, not a directory (`node --test scripts/notify/test/` fails on CI with "Cannot find module"); local Node was newer so it passed locally. Pin local Node to the CI version via `.nvmrc` (`22`) at repo root.
+- The deploy output and `sf` error tables print the org username; filter them (`grep -v`) before pasting anywhere.
+- `Datetime.now()` has millisecond precision but the database stores whole seconds, so tests comparing a stored datetime with a value captured just before must allow one second.
+- `on` is a reserved word in Apex; it cannot be a variable name (same family as `end`).
+- Only one `Test.startTest()` is allowed per test method; to run a batch a second time in a test, call `start/execute/finish` directly (`QueryLocator.iterator()` yields the scope).
+- The cron time zone test runs as a user in `America/Los_Angeles` (UTC is rejected for test users in this org).
+- `sf apex run --file /dev/stdin` does not work; write the script to a file (`scripts/seed/schedule-jobs.apex`).
+- Coverage after Phase 4: 60 tests pass, org-wide 98% (DigestBatch 97%, other classes 100%).
