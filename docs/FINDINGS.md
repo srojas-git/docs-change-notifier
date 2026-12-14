@@ -81,3 +81,36 @@ Each entry records an edge case or decision found while building the prototype: 
 **What happened / Source conflict:** Required fields, master-detail fields and the AutoNumber name cannot appear in permission set field permissions; roll-up fields can only be read.
 **Decision for the prototype:** Required: Unique_Key__c, Repo__c, Commit_Sha__c, Section__c, Path__c, Change_Type__c, Contact__c. Both permission sets omit them. The integration set has no access to subscriptions, runs or logs.
 **Product requirement to write or clarify:** Which fields are truly mandatory for a producer, aligned to the 400/422 validation rules.
+
+## F-17 Order of validation and error precedence
+**What happened / Source conflict:** A payload can break several rules at once (for example empty summary and unknown section). The source rules list status codes without an order.
+**Decision for the prototype:** Fixed order: 403 permission, 400 envelope (required fields, sha, date, summary, empty changes), 413 size (checked before per-change inspection so a huge payload is rejected cheaply), 400 per-change shape, 422 section/URL, then idempotency, then insert. Within one phase all errors are returned together (max 20, paths like `changes[3].url`, values never echoed).
+**Product requirement to write or clarify:** The documented precedence of error codes so the Action can map them to clear writer messages.
+
+## F-18 Whole-batch rejection and writer experience
+**What happened / Source conflict:** One bad page (unknown section, bad URL) rejects the whole merge, so no subscriber hears about any page in it.
+**Decision for the prototype:** Reject the whole batch (all-or-nothing). The 422 response lists every offending change index and the valid sections so the writer can fix and re-run. A rejected merge is already on `main`, so the fix needs a new merge or a manual re-run of the Action.
+**Product requirement to write or clarify:** Whether a partial accept is acceptable, who is told about a rejected batch (PR comment, workflow failure, chat), and the re-send path since the original commit SHA cannot be reused after a fix commit.
+
+## F-19 Duplicate detection when a merge is re-run
+**What happened / Source conflict:** Re-running the Action for the same squash commit sends the same `repo:sha`. A re-run could also come with a corrected summary.
+**Decision for the prototype:** Key is `repo:lowercase(sha)`. Any repeat returns 200 duplicate and changes nothing, even if the summary or the changes differ; the first delivery wins. A concurrent delivery that hits the unique index is also treated as duplicate.
+**Product requirement to write or clarify:** Whether a writer can correct a summary after the first delivery (edit vs. new notification) and who may do it.
+
+## F-20 Same page twice in one payload
+**What happened / Source conflict:** A payload could list the same path twice (for example added then updated), which would create two cards for one page in a digest.
+**Decision for the prototype:** Reject with 400. The producer must send one entry per path per merge (a squash merge has one net change per file anyway).
+**Product requirement to write or clarify:** Confirm one entry per page per merge, and how renames (remove plus add) are represented.
+
+## F-21 Section, URL and text normalization
+**What happened / Source conflict:** Edge inputs: uppercase hex in the SHA, surrounding whitespace, mixed-case host, URL with port or query string.
+**Decision for the prototype:** SHA lowercased for the key; text fields trimmed; host compared case-insensitively and must equal `docs.example.com` exactly (any port, userinfo, backslash or whitespace is rejected); query and fragment allowed; URL max 255. Section list comes from the picklist describe, so a new section only needs the picklist value.
+**Product requirement to write or clarify:** The canonical URL rules (ports, trailing slashes, query strings, localized hosts).
+
+## Build notes
+- `sf api request rest --body` needs the `@` prefix to read a file; without it the file name is sent as the body and the endpoint answers 400 malformed JSON.
+- `end` is a reserved word in Apex and cannot be a variable name.
+- Test users need a profile name that exists in the org; the minimal profile is named "Minimum Access - Salesforce" and a restricted time zone value such as `America/Los_Angeles` (UTC is rejected in this org).
+- Test seams (`simulateRace`, `simulateDmlFailure`) in the service are `@TestVisible` statics so the race (DUPLICATE_VALUE) and 500 rollback branches can be covered.
+- Coverage: DocChangeIngestService and DocChangesResource both 100%; 23 tests pass.
+- Sandbox note: the Python-based edit helper failed in the sandbox, so permission set XML was edited with perl.

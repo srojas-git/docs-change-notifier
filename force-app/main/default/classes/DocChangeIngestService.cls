@@ -226,14 +226,14 @@ public with sharing class DocChangeIngestService {
             return false;
         }
         String rest = url.substring(8);
-        Integer end = rest.length();
+        Integer stop = rest.length();
         for (String d : new List<String>{ '/', '?', '#' }) {
             Integer idx = rest.indexOf(d);
-            if (idx >= 0 && idx < end) {
-                end = idx;
+            if (idx >= 0 && idx < stop) {
+                stop = idx;
             }
         }
-        String authority = rest.substring(0, end);
+        String authority = rest.substring(0, stop);
         if (authority.contains('@') || authority.contains('\\')) {
             return false;
         }

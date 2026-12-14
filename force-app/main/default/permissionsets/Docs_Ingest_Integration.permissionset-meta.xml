@@ -4,6 +4,10 @@
         <enabled>true</enabled>
         <name>Docs_Ingest_Api</name>
     </customPermissions>
+    <classAccesses>
+        <apexClass>DocChangesResource</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>Least-privilege integration access for the ingest endpoint: create/read/edit batches and changes only.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Docs Ingest Integration</label>

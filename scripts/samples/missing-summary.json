@@ -1,0 +1,22 @@
+{
+  "repo": "acme/payments-docs",
+  "branch": "main",
+  "commitSha": "3333333333333333333333333333333333333333",
+  "committedAt": "2026-12-01T10:15:30Z",
+  "changes": [
+    {
+      "path": "content/guides/getting-started.md",
+      "section": "guides",
+      "title": "Getting started",
+      "url": "https://docs.example.com/guides/getting-started",
+      "changeType": "updated"
+    },
+    {
+      "path": "content/api-reference/webhooks.md",
+      "section": "api-reference",
+      "title": "Webhooks",
+      "url": "https://docs.example.com/api-reference/webhooks",
+      "changeType": "added"
+    }
+  ]
+}
