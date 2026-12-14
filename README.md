@@ -17,7 +17,7 @@ flowchart LR
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 0 | Scaffolding, CLAUDE.md, findings log | Done |
-| 1 | Sample content + Salesforce objects | Pending |
+| 1 | Sample content + Salesforce objects | Deployed |
 | 2 | Apex REST ingest | Pending |
 | 3 | GitHub Action | Pending |
 | 4 | Subscriptions + digest job | Pending |

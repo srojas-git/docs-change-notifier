@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last_Sent_At__c</fullName>
+    <description>Start of the next digest window. Reset on every inactive to active transition; not reset when sections or cadence change.</description>
+    <label>Last Sent At</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>DateTime</type>
+</CustomField>

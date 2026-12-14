@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Sections__c</fullName>
+    <description>Sections the contact follows. Ignored when Follow All is checked.</description>
+    <label>Sections</label>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetName>Doc_Section</valueSetName>
+    </valueSet>
+    <visibleLines>3</visibleLines>
+    <trackHistory>true</trackHistory>
+    <type>MultiselectPicklist</type>
+</CustomField>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Section__c</fullName>
+    <description>Docs section derived from the first folder under content/.</description>
+    <label>Section</label>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetName>Doc_Section</valueSetName>
+    </valueSet>
+    <required>true</required>
+    <type>Picklist</type>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Repo__c</fullName>
+    <description>Repository the commit came from (fictional owner/name).</description>
+    <label>Repo</label>
+    <length>255</length>
+    <unique>false</unique>
+    <required>true</required>
+    <type>Text</type>
+</CustomField>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Change_Type__c</fullName>
+    <description>Kind of change to the page.</description>
+    <label>Change Type</label>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>added</fullName>
+                <default>false</default>
+                <label>added</label>
+            </value>
+            <value>
+                <fullName>updated</fullName>
+                <default>false</default>
+                <label>updated</label>
+            </value>
+            <value>
+                <fullName>removed</fullName>
+                <default>false</default>
+                <label>removed</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+    <required>true</required>
+    <type>Picklist</type>
+</CustomField>

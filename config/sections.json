@@ -1,0 +1,13 @@
+{
+  "baseUrl": "https://docs.example.com",
+  "sections": {
+    "api-reference": "API reference",
+    "guides": "Guides",
+    "tutorials": "Tutorials"
+  },
+  "picklistValue": {
+    "api-reference": "api-reference",
+    "guides": "guides",
+    "tutorials": "tutorials"
+  }
+}

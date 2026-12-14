@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Received_At__c</fullName>
+    <description>When the change was stored. Used as the digest window filter; custom fields cannot be indexed by metadata alone, so request an index from support if volume demands it.</description>
+    <label>Received At</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

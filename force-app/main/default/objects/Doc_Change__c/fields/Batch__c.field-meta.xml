@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Batch__c</fullName>
+    <description>Parent batch (commit) this change belongs to.</description>
+    <label>Batch</label>
+    <referenceTo>Doc_Change_Batch__c</referenceTo>
+    <relationshipLabel>Changes</relationshipLabel>
+    <relationshipName>Changes</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+    <type>MasterDetail</type>
+</CustomField>

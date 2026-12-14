@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Admin app for the docs change notifier prototype.</description>
+    <formFactors>Large</formFactors>
+    <label>Docs Notifier</label>
+    <navType>Standard</navType>
+    <tabs>Doc_Change_Batch__c</tabs>
+    <tabs>Doc_Change__c</tabs>
+    <tabs>Partner_Subscription__c</tabs>
+    <tabs>Digest_Run__c</tabs>
+    <tabs>Digest_Log__c</tabs>
+    <tabs>standard-Contact</tabs>
+    <uiType>Lightning</uiType>
+</CustomApplication>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Html_Preview__c</fullName>
+    <description>Rendered digest HTML stored for inspection because no email is sent.</description>
+    <label>HTML Preview</label>
+    <length>131072</length>
+    <visibleLines>10</visibleLines>
+    <required>false</required>
+    <type>LongTextArea</type>
+</CustomField>

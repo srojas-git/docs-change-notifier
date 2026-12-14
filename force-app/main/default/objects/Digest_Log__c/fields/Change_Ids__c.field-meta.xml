@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Change_Ids__c</fullName>
+    <description>Comma-separated Doc_Change__c record Ids included in the digest.</description>
+    <label>Change IDs</label>
+    <length>32768</length>
+    <visibleLines>6</visibleLines>
+    <required>false</required>
+    <type>LongTextArea</type>
+</CustomField>

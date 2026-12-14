@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customValue>
+        <fullName>api-reference</fullName>
+        <default>false</default>
+        <label>API reference</label>
+    </customValue>
+    <customValue>
+        <fullName>guides</fullName>
+        <default>false</default>
+        <label>Guides</label>
+    </customValue>
+    <customValue>
+        <fullName>tutorials</fullName>
+        <default>false</default>
+        <label>Tutorials</label>
+    </customValue>
+    <description>Docs sections. API names match the content/ folder names.</description>
+    <masterLabel>Doc Section</masterLabel>
+    <sorted>false</sorted>
+</GlobalValueSet>

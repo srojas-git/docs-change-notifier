@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Run__c</fullName>
+    <description>Digest run that produced this log.</description>
+    <label>Run</label>
+    <referenceTo>Digest_Run__c</referenceTo>
+    <relationshipLabel>Digest Logs</relationshipLabel>
+    <relationshipName>Digest_Logs</relationshipName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>
