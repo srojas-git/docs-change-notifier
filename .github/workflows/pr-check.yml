@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
 
       # PR title and body are untrusted input: they only reach the script through env vars.
       - name: Validate DOCS-NOTIFY summary and sections
